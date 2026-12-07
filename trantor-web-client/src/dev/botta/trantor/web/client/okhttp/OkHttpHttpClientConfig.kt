@@ -15,5 +15,5 @@ data class OkHttpHttpClientConfig(
     var keepAliveTimeout: Int = 300_000,
     var maxConnectionsPerDestination: Int = 1200,
     /** Which bodies a call answered with a status of 400 or more logs, unless its request says otherwise. */
-    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Response,
+    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Both,
 )

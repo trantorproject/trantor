@@ -92,7 +92,7 @@ class TracingHttpClient(private val delegate: HttpClient, openTelemetry: OpenTel
     private fun withTraceparent(request: HttpRequest): HttpRequest {
         val headers = request.headers.toMutableMap()
         propagator.inject(Context.current(), headers) { carrier, key, value -> carrier!![key] = value }
-        return HttpRequest(request.url, request.body, headers, request.loggedBodiesOnError)
+        return HttpRequest(request.url, request.body, headers, request.options)
     }
 
     private fun fail(span: Span, type: String) {

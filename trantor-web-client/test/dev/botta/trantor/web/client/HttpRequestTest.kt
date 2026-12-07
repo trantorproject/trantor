@@ -73,8 +73,8 @@ class HttpRequestTest {
         }
 
         @Test
-        fun `which bodies it logs on error is not part of the call`() {
-            val one = HttpRequest("http://a", "body", loggedBodiesOnError = LoggedBodies.None)
+        fun `its options are not part of the call`() {
+            val one = HttpRequest("http://a", "body", options = RequestOptions(loggedBodiesOnError = LoggedBodies.None))
 
             assertThat(one).isEqualTo(HttpRequest("http://a", "body"))
         }

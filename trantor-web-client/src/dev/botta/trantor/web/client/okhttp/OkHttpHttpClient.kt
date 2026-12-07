@@ -15,7 +15,7 @@ import okhttp3.MultipartBody as OkMultipartBody
 /**
  * The [HttpClient] on OkHttp. Every call writes a line to the log with its method, its URL, its status and how long it
  * took, with the URL redacted as [UrlRedaction] does for traces. A call answered with 400 or more writes it as an
- * error, with the bodies [OkHttpHttpClientConfig.loggedBodiesOnError] or the request say, each cut to its first
+ * error, with the bodies [OkHttpHttpClientConfig.loggedBodiesOnError] or the options of the request say, each cut to its first
  * [MAX_LOGGED_BODY] characters.
  */
 class OkHttpHttpClient(
@@ -176,7 +176,7 @@ class OkHttpHttpClient(
             return
         }
 
-        val bodies = request.loggedBodiesOnError ?: config.loggedBodiesOnError
+        val bodies = request.options.loggedBodiesOnError ?: config.loggedBodiesOnError
         val message = StringBuilder(line)
         if (bodies.request) message.appendLine().append("Request Body: ").append(loggable(request.body))
         if (bodies.response) {

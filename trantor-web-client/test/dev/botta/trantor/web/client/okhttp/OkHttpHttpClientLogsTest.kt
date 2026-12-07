@@ -5,6 +5,7 @@ package dev.botta.trantor.web.client.okhttp
 import dev.botta.trantor.web.client.HttpClientError
 import dev.botta.trantor.web.client.HttpRequest
 import dev.botta.trantor.web.client.LoggedBodies
+import dev.botta.trantor.web.client.RequestOptions
 import dev.botta.trantor.web.client.MultipartBody
 import dev.botta.trantor.web.client.testing.CapturedLogs
 import mockwebserver3.MockResponse
@@ -20,10 +21,20 @@ class OkHttpHttpClientLogsTest {
     @Nested
     inner class `a call answered with an error` {
         @Test
-        fun `logs only the response body by default, since credentials travel in the request`() {
+        fun `logs both bodies by default`() {
+            server.enqueue(MockResponse(code = 400, body = "bad request"))
+
+            OkHttpHttpClient().post(url("/orders"), body = """{"sku":"A-1"}""")
+
+            assertThat(logs.at(Level.ERROR).single())
+                .contains("""Request Body: {"sku":"A-1"}""", "Response Body: bad request")
+        }
+
+        @Test
+        fun `logs only the response body when its client says Response`() {
             server.enqueue(MockResponse(code = 500, body = "taxpayer not found"))
 
-            OkHttpHttpClient().post(url("/soap"), body = "<token>secret</token>")
+            clientLogging(LoggedBodies.Response).post(url("/soap"), body = "<token>secret</token>")
 
             val line = logs.at(Level.ERROR).single()
             assertThat(line).contains("Response Body: taxpayer not found")
@@ -51,19 +62,10 @@ class OkHttpHttpClientLogsTest {
         }
 
         @Test
-        fun `logs both bodies when its client says Both`() {
-            server.enqueue(MockResponse(code = 400, body = "bad request"))
-
-            clientLogging(LoggedBodies.Both).post(url("/orders"), body = """{"sku":"A-1"}""")
-
-            assertThat(logs.at(Level.ERROR).single())
-                .contains("""Request Body: {"sku":"A-1"}""", "Response Body: bad request")
-        }
-
-        @Test
-        fun `logs the bodies its request says, over what its client says`() {
+        fun `logs the bodies the options of its request say, over what its client says`() {
             server.enqueue(MockResponse(code = 401, body = "invalid_client"))
-            val request = HttpRequest(url("/oauth/token"), "client_secret=abc", loggedBodiesOnError = LoggedBodies.None)
+            val options = RequestOptions(loggedBodiesOnError = LoggedBodies.None)
+            val request = HttpRequest(url("/oauth/token"), "client_secret=abc", options = options)
 
             clientLogging(LoggedBodies.Both).post(request)
 

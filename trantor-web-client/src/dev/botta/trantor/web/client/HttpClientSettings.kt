@@ -19,9 +19,9 @@ data class HttpClientSettings(
     var maxConnectionsPerDestination: Int = 1200,
     /**
      * Which bodies a call answered with a status of 400 or more logs, each cut to its first 4096 characters. A request
-     * says otherwise for itself with [HttpRequest.loggedBodiesOnError].
+     * says otherwise for itself with [RequestOptions.loggedBodiesOnError].
      */
-    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Response,
+    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Both,
 ) {
     internal fun toOkHttpConfig() = OkHttpHttpClientConfig(
         followRedirects = followRedirects,

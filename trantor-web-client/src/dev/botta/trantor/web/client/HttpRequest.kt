@@ -6,15 +6,14 @@ import dev.botta.trantor.primitives.telemetry.UrlRedaction
 /**
  * A call to send with an [HttpClient]. The body is a `String` or a [MultipartBody].
  *
- * [loggedBodiesOnError] says which bodies this call logs if it fails, over what its client says: `None` for a call
- * that carries credentials in both, `Both` for one whose request is needed to understand the error. `null` leaves
- * it to the client. It is not part of the call, so two requests that differ only in it are equal.
+ * [options] say how the client treats this call, over what the client says. They are not part of the call, so two
+ * requests that differ only in them are equal.
  */
 class HttpRequest(
     val url: String,
     var body: Any? = null,
     headers: Map<String, String> = mutableMapOf(),
-    val loggedBodiesOnError: LoggedBodies? = null,
+    val options: RequestOptions = RequestOptions(),
 ) {
     val headers = headers.toMutableMap()
 

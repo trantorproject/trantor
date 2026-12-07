@@ -6,6 +6,7 @@ import dev.botta.trantor.web.client.HttpClientError
 import dev.botta.trantor.web.client.HttpMethods
 import dev.botta.trantor.web.client.HttpRequest
 import dev.botta.trantor.web.client.LoggedBodies
+import dev.botta.trantor.web.client.RequestOptions
 import dev.botta.trantor.web.client.okhttp.OkHttpHttpClient
 import dev.botta.trantor.web.client.testing.RecordingHttpClient
 import io.opentelemetry.api.common.AttributeKey.longKey
@@ -103,10 +104,12 @@ class TracingHttpClientTest {
         }
 
         @Test
-        fun `is added to a copy that logs the bodies the request says on error`() {
-            client.get(HttpRequest("https://api.example.com/v1/orders", loggedBodiesOnError = LoggedBodies.None))
+        fun `is added to a copy with the options of the request`() {
+            val options = RequestOptions(loggedBodiesOnError = LoggedBodies.None)
 
-            assertThat(backend.requests.single().loggedBodiesOnError).isEqualTo(LoggedBodies.None)
+            client.get(HttpRequest("https://api.example.com/v1/orders", options = options))
+
+            assertThat(backend.requests.single().options).isEqualTo(options)
         }
 
         @Test
