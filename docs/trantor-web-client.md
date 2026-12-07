@@ -62,7 +62,8 @@ val created = http.post("https://api.example.com/orders", """{"sku":"A-1"}""")
 ```
 
 `HttpResponse` has `status`, `body`, `bodyBytes`, `contentType` and `headers`. A status of 4xx or 5xx is a
-response, not an exception; a call that gets no answer throws `HttpClientError`, with the cause inside.
+response, not an exception; a call that gets no answer, or that cannot be sent (a URL without `http://` or
+`https://`, a body of a type the client does not know), throws `HttpClientError`, with the cause inside.
 
 A body is a `String`, sent as `application/json` unless the request says another `Content-Type`, or a
 `MultipartBody` for forms with files.
@@ -86,7 +87,8 @@ that carry signatures (`sig`, `X-Amz-Signature` and the others OpenTelemetry lis
 
 A call answered with 400 or more writes it at `ERROR`, with the bodies `loggedBodiesOnError` says: by default both,
 the request and the response. Each body is cut to its first 4096 characters, and a body that is not text is only
-named (`MultipartBody`).
+named (`MultipartBody`). A stream (`http.stream(...)`) logs `(stream)` instead of the time, and never its response
+body, which its caller reads.
 
 ```
 POST https://api.example.com/orders Response: 422 (51.0ms)

@@ -3,6 +3,7 @@
 package dev.botta.trantor.web.client.okhttp
 
 import dev.botta.trantor.web.client.HttpClientError
+import dev.botta.trantor.web.client.HttpMethods
 import dev.botta.trantor.web.client.HttpRequest
 import dev.botta.trantor.web.client.LoggedBodies
 import dev.botta.trantor.web.client.RequestOptions
@@ -10,6 +11,7 @@ import dev.botta.trantor.web.client.MultipartBody
 import dev.botta.trantor.web.client.testing.CapturedLogs
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okio.Buffer
 import org.apache.logging.log4j.Level
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -80,7 +82,20 @@ class OkHttpHttpClientLogsTest {
 
             val responseBody = logs.at(Level.ERROR).single().substringAfter("Response Body: ")
             assertThat(responseBody)
-                .isEqualTo("x".repeat(OkHttpHttpClient.MAX_LOGGED_BODY) + "... (truncated, 10000 characters)")
+                .isEqualTo("x".repeat(OkHttpHttpClient.MAX_LOGGED_BODY) + "... (truncated, 10000 bytes)")
+        }
+
+        @Test
+        fun `reads the response body in the charset its content type says`() {
+            val body = Buffer().writeString("año inválido", Charsets.ISO_8859_1)
+            server.enqueue(
+                MockResponse.Builder().code(400).setHeader("Content-Type", "text/plain; charset=ISO-8859-1")
+                    .body(body).build()
+            )
+
+            OkHttpHttpClient().get(url("/greeting"))
+
+            assertThat(logs.at(Level.ERROR).single()).contains("Response Body: año inválido")
         }
 
         @Test
@@ -91,6 +106,43 @@ class OkHttpHttpClientLogsTest {
             clientLogging(LoggedBodies.Both).post(HttpRequest(url("/uploads"), body))
 
             assertThat(logs.at(Level.ERROR).single()).contains("Request Body: MultipartBody")
+        }
+    }
+
+    @Nested
+    inner class `a stream answered with an error` {
+        @Test
+        fun `logs its line as an error, with the request body its client says`() {
+            server.enqueue(MockResponse(code = 500, body = "overloaded"))
+
+            clientLogging(LoggedBodies.Request).stream(HttpMethods.Post, HttpRequest(url("/events"), "hello")).close()
+
+            assertThat(logs.at(Level.ERROR).single())
+                .startsWith("POST ${url("/events")} Response: 500 (stream)")
+                .contains("Request Body: hello")
+        }
+
+        @Test
+        fun `does not log its response body, which its caller reads`() {
+            server.enqueue(MockResponse(code = 500, body = "overloaded"))
+
+            clientLogging(LoggedBodies.Both).stream(HttpMethods.Get, HttpRequest(url("/events"))).use {
+                assertThat(it.body()).isEqualTo("overloaded")
+            }
+
+            assertThat(logs.at(Level.ERROR).single()).doesNotContain("Response Body", "overloaded")
+        }
+
+        @Test
+        fun `logs no body when the options of its request say None`() {
+            server.enqueue(MockResponse(code = 401, body = "invalid_client"))
+            val options = RequestOptions(loggedBodiesOnError = LoggedBodies.None)
+
+            clientLogging(LoggedBodies.Both)
+                .stream(HttpMethods.Post, HttpRequest(url("/events"), "client_secret=abc", options = options))
+                .close()
+
+            assertThat(logs.at(Level.ERROR).single()).doesNotContain("client_secret")
         }
     }
 
@@ -132,6 +184,16 @@ class OkHttpHttpClientLogsTest {
                 .isInstanceOf(HttpClientError::class.java)
 
             assertThat(logs.at(Level.ERROR).single()).contains("sig=REDACTED").doesNotContain("abc")
+        }
+
+        @Test
+        fun `does not show them for a request that cannot be built either`() {
+            assertThatThrownBy { OkHttpHttpClient().get("ftp://user:pass@example.com/files?sig=abc") }
+                .isInstanceOf(HttpClientError::class.java)
+
+            assertThat(logs.at(Level.ERROR).single())
+                .contains("GET ftp://REDACTED:REDACTED@example.com/files?sig=REDACTED")
+                .doesNotContain("pass", "abc")
         }
     }
 

@@ -9,14 +9,15 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.source
 import org.slf4j.MDC
+import java.nio.charset.Charset
 import java.util.concurrent.TimeUnit
 import okhttp3.MultipartBody as OkMultipartBody
 
 /**
  * The [HttpClient] on OkHttp. Every call writes a line to the log with its method, its URL, its status and how long it
  * took, with the URL redacted as [UrlRedaction] does for traces. A call answered with 400 or more writes it as an
- * error, with the bodies [OkHttpHttpClientConfig.loggedBodiesOnError] or the options of the request say, each cut to its first
- * [MAX_LOGGED_BODY] characters.
+ * error, with the bodies the options of the request or [OkHttpHttpClientConfig.loggedBodiesOnError] say, each cut to
+ * its first [MAX_LOGGED_BODY] characters. A stream logs no response body, which its caller reads.
  */
 class OkHttpHttpClient(
     val config: OkHttpHttpClientConfig = OkHttpHttpClientConfig()
@@ -49,7 +50,11 @@ class OkHttpHttpClient(
     override fun delete(request: HttpRequest) = sendRequest("DELETE", request)
 
     override fun stream(method: HttpMethods, request: HttpRequest, options: StreamOptions): HttpStreamResponse {
-        val okRequest = buildRequest(method.value, request)
+        val okRequest = try {
+            buildRequest(method.value, request)
+        } catch (e: Exception) {
+            throw failed(method.value, request, e)
+        }
         val call = StreamCall(streamClient(options).newCall(okRequest))
         // Before execute, which blocks until the headers arrive: OkHttp cuts a call from another thread even then
         val cancellation = options.cancellation?.onCancel { call.cancel() }
@@ -57,17 +62,16 @@ class OkHttpHttpClient(
         try {
             val response = call.execute()
 
-            logger.info("${method.value} ${redacted(request.url)} Response: ${response.code} (stream)")
+            logCall(method.value, request, response.code, "stream", responseBody = null)
 
             return OkHttpHttpStreamResponse(call, response, cancellation)
         } catch (e: Throwable) {
             cancellation?.close()
-            if (call.cancelled) {
-                logger.info("${method.value} ${redacted(request.url)} cancelled")
-            } else {
-                logger.error("${method.value} ${redacted(request.url)}", e)
-            }
+            val cancelled = call.cancelled
             call.cancel()
+            if (!cancelled) throw failed(method.value, request, e)
+
+            logger.info("${method.value} ${redacted(request.url)} cancelled")
             throw HttpClientError(e.message, e)
         }
     }
@@ -81,31 +85,34 @@ class OkHttpHttpClient(
     private fun sendRequest(method: String, request: HttpRequest): HttpResponse {
         val startTime = System.nanoTime()
 
-        val okRequest = buildRequest(method, request)
-
         try {
+            val okRequest = buildRequest(method, request)
             client.newCall(okRequest).execute().use { response ->
                 val elapsedMs = (System.nanoTime() - startTime) / 1_000_000f
 
                 val bodyBytes = response.body.bytes()
                 val contentType = response.body.contentType()?.toString()
-                val encoding = response.body.contentType()?.charset(Charsets.UTF_8)?.name()
+                val charset = response.body.contentType()?.charset(Charsets.UTF_8)
                 val headers = response.headers.toMap()
 
-                logRequest(method, request, response.code, elapsedMs, bodyBytes)
+                logCall(method, request, response.code, "${elapsedMs}ms", bodyBytes, charset ?: Charsets.UTF_8)
 
                 return HttpResponse(
                     status = response.code,
                     bodyBytes = bodyBytes,
                     contentType = contentType,
-                    encoding = encoding,
+                    encoding = charset?.name(),
                     headers = headers
                 )
             }
         } catch (e: Throwable) {
-            logger.error("$method ${redacted(request.url)}", e)
-            throw HttpClientError(e.message, e)
+            throw failed(method, request, e)
         }
+    }
+
+    private fun failed(method: String, request: HttpRequest, e: Throwable): HttpClientError {
+        logger.error("$method ${redacted(request.url)}", e)
+        return HttpClientError(e.message, e)
     }
 
     private fun buildRequest(method: String, request: HttpRequest): Request {
@@ -169,8 +176,16 @@ class OkHttpHttpClient(
         return builder.build()
     }
 
-    private fun logRequest(method: String, request: HttpRequest, status: Int, timeMs: Float, responseBody: ByteArray) {
-        val line = "$method ${redacted(request.url)} Response: $status (${timeMs}ms)"
+    // A stream passes no response body: it belongs to its caller, who has not read it yet
+    private fun logCall(
+        method: String,
+        request: HttpRequest,
+        status: Int,
+        detail: String,
+        responseBody: ByteArray?,
+        charset: Charset = Charsets.UTF_8,
+    ) {
+        val line = "$method ${redacted(request.url)} Response: $status ($detail)"
         if (status < 400) {
             logger.info(line)
             return
@@ -179,8 +194,8 @@ class OkHttpHttpClient(
         val bodies = request.options.loggedBodiesOnError ?: config.loggedBodiesOnError
         val message = StringBuilder(line)
         if (bodies.request) message.appendLine().append("Request Body: ").append(loggable(request.body))
-        if (bodies.response) {
-            message.appendLine().append("Response Body: ").append(loggable(responseBody.toString(Charsets.UTF_8)))
+        if (bodies.response && responseBody != null) {
+            message.appendLine().append("Response Body: ").append(loggable(responseBody, charset))
         }
         logger.error(message.toString())
     }
@@ -189,6 +204,14 @@ class OkHttpHttpClient(
         if (body !is String) return body?.let { it::class.simpleName }
         if (body.length <= MAX_LOGGED_BODY) return body
         return body.take(MAX_LOGGED_BODY) + "... (truncated, ${body.length} characters)"
+    }
+
+    // Decodes only the bytes the first MAX_LOGGED_BODY characters can take in any charset, not a large body whole
+    private fun loggable(body: ByteArray, charset: Charset): String {
+        val decoded = minOf(body.size, MAX_LOGGED_BODY * 4)
+        val head = String(body, 0, decoded, charset)
+        if (decoded == body.size && head.length <= MAX_LOGGED_BODY) return head
+        return head.take(MAX_LOGGED_BODY) + "... (truncated, ${body.size} bytes)"
     }
 
     private fun redacted(url: String) = UrlRedaction.url(url)
