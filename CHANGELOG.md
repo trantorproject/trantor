@@ -2,6 +2,20 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
+## [Unreleased]
+
+### Changed
+
+- **trantor-web-client:** a call answered with 400 or more logs only its response body, where it logged the request
+  body too: request bodies carry credentials (a token exchange with its client secret, a signed call), and the logs
+  usually go to another service. `httpClient.loggedBodiesOnError` (`None`, `Request`, `Response` or `Both`) says it
+  for a client, `Both` to log as before, and `HttpRequest(loggedBodiesOnError = ...)` for one call, over what its
+  client says. Each logged body is cut to its first 4096 characters.
+- **trantor-web-client:** the URL in the log lines of `OkHttpHttpClient` is redacted as in the spans of the client:
+  credentials in it, and the values of the query keys that carry signatures, become `REDACTED`.
+- **trantor-web-client:** `HttpRequest.toString()` shows the type and length of the body and the names of the
+  headers, where it showed the body and the values of the headers, and its URL redacted.
+
 ## [0.10.1] - 2026-11-05
 
 ### Fixed

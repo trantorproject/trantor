@@ -26,6 +26,7 @@ It reads `HttpClientSettings` from the `httpClient` section:
 | `keepAliveTimeout` | `300000` | How long a connection nobody uses stays open, to be used again |
 | `maxConnectionsPerDestination` | `1200` | |
 | `followRedirects` | `false` | |
+| `loggedBodiesOnError` | `Response` | Which bodies a call answered with 400 or more logs: `None`, `Request`, `Response` or `Both` (see [Logs](#logs)) |
 
 In code, `addHttpClient { settings, _ -> settings.requestTimeout = 0 }`. An `HttpClient` registered before is
 kept.
@@ -69,6 +70,41 @@ A body is a `String`, sent as `application/json` unless the request says another
 Every call carries the correlation id of the logs (`cid` in the MDC) as `X-Request-Id`, which is where a
 Trantor server reads it, so the next service logs under the same one. A request that sets its own
 `X-Request-Id` keeps it.
+
+---
+
+## Logs
+
+Every call writes a line with its method, its URL, its status and how long it took, at `INFO`:
+
+```
+POST https://api.example.com/orders Response: 201 (84.2ms)
+```
+
+The URL is redacted as in a trace: credentials in it become `REDACTED:REDACTED`, and the values of the query keys
+that carry signatures (`sig`, `X-Amz-Signature` and the others OpenTelemetry lists) become `REDACTED`.
+
+A call answered with 400 or more writes it at `ERROR`, with the bodies `loggedBodiesOnError` says. By default it is
+the response, which explains the error, and not the request, which is where credentials travel: a token exchange
+with its client secret, a signed SOAP call. Each body is cut to its first 4096 characters, and a body that is not
+text is only named (`MultipartBody`).
+
+```
+POST https://api.example.com/orders Response: 422 (51.0ms)
+Response Body: {"error":"sku A-1 does not exist"}
+```
+
+A client says it for all its calls, in its section (`"httpClient": { "loggedBodiesOnError": "Both" }`), and a
+request says it for itself, over what its client says:
+
+```kotlin
+val request = HttpRequest(tokenUrl, "client_secret=$secret", loggedBodiesOnError = LoggedBodies.None)
+http.post(request)
+```
+
+`HttpRequest.toString()` shows the URL redacted, the type and length of the body and the names of the headers, not
+their values, so a request that ends in a log line or the message of an exception does not carry its credentials
+there either.
 
 ---
 

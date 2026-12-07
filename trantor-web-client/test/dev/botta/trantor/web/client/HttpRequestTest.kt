@@ -73,18 +73,41 @@ class HttpRequestTest {
         }
 
         @Test
+        fun `which bodies it logs on error is not part of the call`() {
+            val one = HttpRequest("http://a", "body", loggedBodiesOnError = LoggedBodies.None)
+
+            assertThat(one).isEqualTo(HttpRequest("http://a", "body"))
+        }
+
+        @Test
         fun `no body is not the same as an empty one`() {
             assertThat(HttpRequest("http://a")).isNotEqualTo(HttpRequest("http://a", ""))
         }
     }
 
-    @Test
-    fun `reads as the call it is, for a log line`() {
-        val request = HttpRequest("http://localhost/orders", "hola")
+    @Nested
+    inner class `as text` {
+        @Test
+        fun `reads as the call it is, for a log line`() {
+            val request = HttpRequest("http://localhost/orders", "hola", mapOf("Accept" to "application/json"))
 
-        assertThat(request.toString())
-            .startsWith("HttpRequest(")
-            .contains("url=http://localhost/orders")
-            .contains("body=hola")
+            assertThat(request.toString())
+                .startsWith("HttpRequest(")
+                .contains("url=http://localhost/orders", "body=String(4 characters)", "headers=[Accept]")
+        }
+
+        @Test
+        fun `does not show its body nor the values of its headers, where credentials travel`() {
+            val request = HttpRequest("http://localhost", "client_secret=abc", mapOf("Authorization" to "Bearer xyz"))
+
+            assertThat(request.toString()).doesNotContain("client_secret", "abc", "Bearer", "xyz")
+        }
+
+        @Test
+        fun `does not show the credentials nor the signatures of its url`() {
+            val request = HttpRequest("https://user:pass@files.example.com/a.pdf?sig=abc")
+
+            assertThat(request.toString()).contains("url=https://REDACTED:REDACTED@files.example.com/a.pdf?sig=REDACTED")
+        }
     }
 }

@@ -1,5 +1,7 @@
 package dev.botta.trantor.web.client.okhttp
 
+import dev.botta.trantor.web.client.LoggedBodies
+
 data class OkHttpHttpClientConfig(
     // Specifies whether to follow redirects automatically.
     var followRedirects: Boolean = false,
@@ -12,4 +14,6 @@ data class OkHttpHttpClientConfig(
     // Specifies a maximum time (in milliseconds) an unused connection is kept in the pool to be reused.
     var keepAliveTimeout: Int = 300_000,
     var maxConnectionsPerDestination: Int = 1200,
+    /** Which bodies a call answered with a status of 400 or more logs, unless its request says otherwise. */
+    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Response,
 )

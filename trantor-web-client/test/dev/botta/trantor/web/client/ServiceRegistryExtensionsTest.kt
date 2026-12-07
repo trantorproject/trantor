@@ -39,6 +39,19 @@ class ServiceRegistryExtensionsTest {
         }
 
         @Test
+        fun `logs the bodies of a failed call its section says, only the response if it says nothing`() {
+            config.addMemoryCollection("httpClient.loggedBodiesOnError" to "Both")
+            registry.addHttpClient()
+            registry.addHttpClient("payments")
+            val services = DefaultServiceProvider(registry)
+
+            assertThat((services.get<HttpClient>() as OkHttpHttpClient).config.loggedBodiesOnError)
+                .isEqualTo(LoggedBodies.Both)
+            assertThat((services.get<HttpClient>("payments") as OkHttpHttpClient).config.loggedBodiesOnError)
+                .isEqualTo(LoggedBodies.Response)
+        }
+
+        @Test
         fun `is built with what the application set in code`() {
             registry.addHttpClient { settings, _ -> settings.connectTimeout = 2000 }
 
