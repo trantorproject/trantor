@@ -9,6 +9,7 @@ class ConnectionStub(private val savePoints: SavePoints) : Connection {
         private set
     var wasRollbacked = false
         private set
+    var commitFailure: SQLException? = null
     private var closed = false
     private var autoCommitValue = true
     private var savepointNextId = 1
@@ -22,6 +23,7 @@ class ConnectionStub(private val savePoints: SavePoints) : Connection {
     }
 
     override fun commit() {
+        commitFailure?.let { throw it }
         wasCommited = true
     }
 

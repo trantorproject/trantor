@@ -4,6 +4,15 @@ import dev.botta.trantor.core.tx.Transaction
 import java.sql.*
 import java.util.*
 
+/**
+ * A transaction on one JDBC connection. One begun while another is in course is a savepoint of it, and only the
+ * outermost one commits.
+ *
+ * **What waits for the end runs once the transaction is over**, closed and with its connection given back: a job
+ * dispatched there leaves right away, an event published there is handled right away, and what it writes goes in a
+ * transaction of its own. Every action runs even when one before it throws; the first failure is thrown once all
+ * of them ran, with the others as suppressed.
+ */
 class JdbcTransaction(val connection: Connection, private val onClose: () -> Unit): Transaction {
     private val afterCommitActions = mutableListOf<() -> Unit>()
     private val afterRollbackActions = mutableListOf<() -> Unit>()
@@ -30,11 +39,11 @@ class JdbcTransaction(val connection: Connection, private val onClose: () -> Uni
 
         try {
             connection.commit()
-            afterCommitActions.forEach { it() }
         } finally {
             connection.autoCommit = true
             setClosed()
         }
+        runAll(afterCommitActions)
     }
 
     private fun commitNested() {
@@ -53,11 +62,11 @@ class JdbcTransaction(val connection: Connection, private val onClose: () -> Uni
         }
         try {
             connection.rollback()
-            afterRollbackActions.forEach { it() }
         } finally {
             connection.autoCommit = true
             setClosed()
         }
+        runAll(afterRollbackActions)
     }
 
     override fun afterComplete(action: () -> Unit) {
@@ -83,6 +92,18 @@ class JdbcTransaction(val connection: Connection, private val onClose: () -> Uni
     private fun setClosed() {
         isClosed = true
         onClose()
+    }
+
+    private fun runAll(actions: List<() -> Unit>) {
+        var failure: Throwable? = null
+        for (action in actions) {
+            try {
+                action()
+            } catch (e: Throwable) {
+                if (failure == null) failure = e else failure.addSuppressed(e)
+            }
+        }
+        if (failure != null) throw failure
     }
 
     override fun close() {

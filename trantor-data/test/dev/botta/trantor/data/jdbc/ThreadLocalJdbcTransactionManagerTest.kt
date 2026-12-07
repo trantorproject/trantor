@@ -232,6 +232,34 @@ class ThreadLocalJdbcTransactionManagerTest {
         assertThat(savePoints.rollbacked).hasSize(1)
     }
 
+    @Test
+    fun `what waits for the commit runs with no transaction in course`() {
+        val seen = mutableListOf<Transaction?>()
+
+        transactionManager.transactional { it.afterCommit { seen.add(transactionManager.activeTransaction) } }
+
+        assertThat(seen).containsExactly(null)
+    }
+
+    @Test
+    fun `a transactional scope in what waits for the commit is a transaction of its own, on another connection`() {
+        val first = ConnectionStub(savePoints)
+        val second = ConnectionStub(savePoints)
+        every { dataSource.connection } returnsMany listOf(first, second)
+        var firstWasClosed = false
+
+        transactionManager.transactional { transaction ->
+            transaction.afterCommit {
+                firstWasClosed = first.isClosed
+                transactionManager.transactional { }
+            }
+        }
+
+        assertThat(firstWasClosed).isTrue()
+        assertThat(second.wasCommited).isTrue()
+        assertThat(savePoints.released).isEmpty()
+    }
+
     @BeforeEach
     fun beforeEach() {
         val connection = ConnectionStub(savePoints)

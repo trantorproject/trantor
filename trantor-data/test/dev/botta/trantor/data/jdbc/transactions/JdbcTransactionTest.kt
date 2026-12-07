@@ -8,6 +8,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.sql.SQLException
 
 class JdbcTransactionTest {
     @Nested
@@ -82,6 +83,53 @@ class JdbcTransactionTest {
 
             assertThat(calls).containsExactly("first", "second")
         }
+
+        @Test
+        fun `runs them once it is closed and the connection is given back`() {
+            val transaction = transaction()
+            transaction.afterCommit { calls.add("closed: ${transaction.isClosed}, closes: $closes") }
+
+            transaction.commit()
+
+            assertThat(calls).containsExactly("closed: true, closes: 1")
+        }
+
+        @Test
+        fun `one that fails does not stop the others, and the first failure is thrown once they all ran`() {
+            val transaction = transaction()
+            transaction.afterCommit { error("first") }
+            transaction.afterCommit { calls.add("second") }
+            transaction.afterCommit { error("third") }
+
+            assertThatThrownBy { transaction.commit() }
+                .hasMessage("first")
+                .satisfies({ assertThat(it.suppressed.map(Throwable::message)).containsExactly("third") })
+            assertThat(calls).containsExactly("second")
+            assertThat(connection.wasCommited).isTrue()
+        }
+
+        @Test
+        fun `one that waits for this same commit is told it is over, and the others still run`() {
+            val transaction = transaction()
+            transaction.afterCommit { transaction.afterCommit { calls.add("too late") } }
+            transaction.afterCommit { calls.add("second") }
+
+            assertThatThrownBy { transaction.commit() }.hasMessageContaining("closed transaction")
+            assertThat(calls).containsExactly("second")
+        }
+
+        @Test
+        fun `a commit that fails runs none of them, and still closes`() {
+            connection.commitFailure = SQLException("connection lost")
+            val transaction = transaction()
+            transaction.afterCommit { calls.add("after commit") }
+            transaction.afterRollback { calls.add("after rollback") }
+
+            assertThatThrownBy { transaction.commit() }.hasMessage("connection lost")
+            assertThat(calls).isEmpty()
+            assertThat(transaction.isClosed).isTrue()
+            assertThat(closes).isEqualTo(1)
+        }
     }
 
     @Nested
@@ -105,6 +153,26 @@ class JdbcTransactionTest {
             transaction.rollback()
 
             assertThat(calls).containsExactly("after rollback")
+        }
+
+        @Test
+        fun `runs them once it is closed and the connection is given back`() {
+            val transaction = transaction()
+            transaction.afterRollback { calls.add("closed: ${transaction.isClosed}, closes: $closes") }
+
+            transaction.rollback()
+
+            assertThat(calls).containsExactly("closed: true, closes: 1")
+        }
+
+        @Test
+        fun `one that fails does not stop the others, and the first failure is thrown once they all ran`() {
+            val transaction = transaction()
+            transaction.afterRollback { error("first") }
+            transaction.afterRollback { calls.add("second") }
+
+            assertThatThrownBy { transaction.rollback() }.hasMessage("first")
+            assertThat(calls).containsExactly("second")
         }
 
         @Test
