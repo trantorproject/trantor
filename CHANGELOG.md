@@ -2,7 +2,14 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
-## [Unreleased]
+## [0.11.0] - 2026-12-07
+
+### Breaking
+
+- **trantor-web-client:** a request that cannot be sent (a URL without `http://` or `https://`, a body of a type the
+  client does not know) throws `HttpClientError`, where it threw `IllegalArgumentException` or
+  `UnsupportedOperationException` and logged nothing. Code that caught those catches `HttpClientError`, whose
+  `cause` is the original exception.
 
 ### Added
 
@@ -13,11 +20,27 @@ All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
 ### Changed
 
-- **trantor-web-client:** each body a failed call logs is cut to its first 4096 characters.
+- **trantor-web-client:** each body a failed call logs is cut to its first 4096 characters, and the response body is
+  read in the charset its content type says, where it was always read as UTF-8.
+- **trantor-web-client:** a stream answered with 400 or more logs its line at `ERROR`, with the request body
+  `loggedBodiesOnError` says, where it logged it at `INFO`. It never logs its response body, which its caller reads.
 - **trantor-web-client:** the URL in the log lines of `OkHttpHttpClient` is redacted as in the spans of the client:
   credentials in it, and the values of the query keys that carry signatures, become `REDACTED`.
 - **trantor-web-client:** `HttpRequest.toString()` shows the type and length of the body and the names of the
   headers, where it showed the body and the values of the headers, and its URL redacted.
+- **trantor-data:** every after-commit and after-rollback action of a `JdbcTransaction` runs even when one before it
+  throws. The first failure is thrown once they all ran, with the others as suppressed. An `Error` of the JVM stops
+  them.
+
+### Fixed
+
+- **trantor-data:** what waits for the commit of a `JdbcTransaction` runs once the transaction is closed. It ran while
+  the transaction was still the current one, so a job dispatched there, a queued event handler or a cache write threw
+  `ConcurrentModificationException` out of a commit that had already happened, and the actions after it were lost.
+- **trantor-data:** a `JdbcTransaction` whose connection cannot go back to auto commit still closes and gives its
+  connection back. Its thread kept it as the transaction in course, and the next request there nested in it.
+- **trantor-core:** `transactional {}` throws what its block threw when the rollback fails too, with the failure of
+  the rollback as suppressed, where that failure replaced it.
 
 ## [0.10.1] - 2026-11-05
 
