@@ -199,15 +199,15 @@ cache.get(orderId) { loadFromDatabase(it) }
 transactionManager.transactional { ... }
 ```
 
-commits when the block returns and rolls back if it throws. `NullTransactionManager` is the
-implementation for applications with no database.
+commits when the block returns and rolls back if it throws; if the rollback fails too, what the block threw is
+thrown, with that failure as suppressed. `NullTransactionManager` is the implementation for applications with no
+database.
 
-**What hangs off a hook runs once the transaction is over.** A `JdbcTransaction` of trantor-data runs it after
-the commit or the rollback, with the transaction closed and its connection given back, so there is no
-transaction in course: a job dispatched there leaves right away, an event published there is handled right away,
-and what it writes goes in a transaction of its own. Every action runs even when one before it throws; the first
-failure is thrown once they all ran, with the others as suppressed, when the change is already committed or
-rolled back. Inside a nested transaction the hooks wait for the outermost one.
+**What hangs off a hook runs once the transaction is over**, closed and no longer the one in course: a job
+dispatched there leaves right away, an event published there is handled right away, and what it writes goes in a
+transaction of its own. Inside a nested transaction the hooks wait for the outermost one. That is the contract of
+every `Transaction`; what the one of [trantor-data](trantor-data.md#registration) does when an action fails is
+in its docs.
 
 ---
 

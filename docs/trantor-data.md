@@ -27,6 +27,11 @@ They take a `key` to register a second database under it, with its JDBC settings
 `TransactionalMiddleware`, registered as a middleware of the application, runs each request in a transaction of
 that `TransactionManager`.
 
+A `JdbcTransaction` runs what hangs off its hooks after the commit or the rollback, with its connection already
+given back to the pool. Every action runs even when one before it throws; the first failure is thrown once they
+all ran, with the others as suppressed, when the change is already committed or rolled back. An `Error` of the JVM
+stops them.
+
 ---
 
 ## Settings

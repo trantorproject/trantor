@@ -119,6 +119,29 @@ class JdbcTransactionTest {
         }
 
         @Test
+        fun `an error of the JVM stops them, since nothing after it can be trusted`() {
+            val transaction = transaction()
+            transaction.afterCommit { throw StackOverflowError("deep") }
+            transaction.afterCommit { calls.add("second") }
+
+            assertThatThrownBy { transaction.commit() }.isInstanceOf(StackOverflowError::class.java)
+            assertThat(calls).isEmpty()
+        }
+
+        @Test
+        fun `a connection that cannot be put back on auto commit is still given back, and the actions still run`() {
+            connection.autoCommitFailure = SQLException("connection lost")
+            val transaction = transaction()
+            transaction.afterCommit { calls.add("after commit") }
+
+            transaction.commit()
+
+            assertThat(transaction.isClosed).isTrue()
+            assertThat(closes).isEqualTo(1)
+            assertThat(calls).containsExactly("after commit")
+        }
+
+        @Test
         fun `a commit that fails runs none of them, and still closes`() {
             connection.commitFailure = SQLException("connection lost")
             val transaction = transaction()
@@ -173,6 +196,19 @@ class JdbcTransactionTest {
 
             assertThatThrownBy { transaction.rollback() }.hasMessage("first")
             assertThat(calls).containsExactly("second")
+        }
+
+        @Test
+        fun `a connection that cannot be put back on auto commit is still given back, and the actions still run`() {
+            connection.autoCommitFailure = SQLException("connection lost")
+            val transaction = transaction()
+            transaction.afterRollback { calls.add("after rollback") }
+
+            transaction.rollback()
+
+            assertThat(transaction.isClosed).isTrue()
+            assertThat(closes).isEqualTo(1)
+            assertThat(calls).containsExactly("after rollback")
         }
 
         @Test
