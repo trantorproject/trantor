@@ -5,6 +5,8 @@ package dev.botta.trantor.web.client.tracing
 import dev.botta.trantor.web.client.HttpClientError
 import dev.botta.trantor.web.client.HttpMethods
 import dev.botta.trantor.web.client.HttpRequest
+import dev.botta.trantor.web.client.LoggedBodies
+import dev.botta.trantor.web.client.RequestOptions
 import dev.botta.trantor.web.client.okhttp.OkHttpHttpClient
 import dev.botta.trantor.web.client.testing.RecordingHttpClient
 import io.opentelemetry.api.common.AttributeKey.longKey
@@ -99,6 +101,15 @@ class TracingHttpClientTest {
 
             assertThat(request.headers).containsOnlyKeys("Accept")
             assertThat(backend.requests.single().headers).containsKeys("Accept", "traceparent")
+        }
+
+        @Test
+        fun `is added to a copy with the options of the request`() {
+            val options = RequestOptions(loggedBodiesOnError = LoggedBodies.None)
+
+            client.get(HttpRequest("https://api.example.com/v1/orders", options = options))
+
+            assertThat(backend.requests.single().options).isEqualTo(options)
         }
 
         @Test

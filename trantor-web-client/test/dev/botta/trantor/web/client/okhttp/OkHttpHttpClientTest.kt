@@ -191,9 +191,16 @@ class OkHttpHttpClientTest {
     }
 
     @Test
-    fun `unsupported body type throws unsupported operation`() {
+    fun `unsupported body type throws http client error`() {
         assertThatThrownBy { client.post(HttpRequest(url("/orders"), body = 42)) }
-            .isInstanceOf(UnsupportedOperationException::class.java)
+            .isInstanceOf(HttpClientError::class.java)
+            .hasCauseInstanceOf(UnsupportedOperationException::class.java)
+    }
+
+    @Test
+    fun `url without a scheme throws http client error`() {
+        assertThatThrownBy { client.get("localhost:${server.port}/greeting") }
+            .isInstanceOf(HttpClientError::class.java)
     }
 
     @Test

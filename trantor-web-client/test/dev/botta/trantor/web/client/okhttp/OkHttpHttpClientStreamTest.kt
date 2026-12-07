@@ -194,6 +194,12 @@ class OkHttpHttpClientStreamTest {
             .isInstanceOf(HttpClientError::class.java)
     }
 
+    @Test
+    fun `url without a scheme throws http client error`() {
+        assertThatThrownBy { client.stream(HttpMethods.Get, HttpRequest("localhost:${server.port}/events")) }
+            .isInstanceOf(HttpClientError::class.java)
+    }
+
     @AfterEach
     fun tearDown() {
         server.close()

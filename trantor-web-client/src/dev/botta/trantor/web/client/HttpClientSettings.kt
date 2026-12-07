@@ -17,6 +17,11 @@ data class HttpClientSettings(
     /** How long a connection nobody is using stays open, to be used again. */
     var keepAliveTimeout: Int = 300_000,
     var maxConnectionsPerDestination: Int = 1200,
+    /**
+     * Which bodies a call answered with a status of 400 or more logs, each cut to its first 4096 characters. A request
+     * says otherwise for itself with [RequestOptions.loggedBodiesOnError].
+     */
+    var loggedBodiesOnError: LoggedBodies = LoggedBodies.Both,
 ) {
     internal fun toOkHttpConfig() = OkHttpHttpClientConfig(
         followRedirects = followRedirects,
@@ -25,5 +30,6 @@ data class HttpClientSettings(
         requestTimeout = requestTimeout,
         keepAliveTimeout = keepAliveTimeout,
         maxConnectionsPerDestination = maxConnectionsPerDestination,
+        loggedBodiesOnError = loggedBodiesOnError,
     )
 }
