@@ -228,7 +228,7 @@ val app = builder.build()
 val transaction = app.services.get<TransactionManager>().beginTransaction()
 app.start()
 // ... the test ...
-app.stop()
+app.stop(0)
 transaction.rollback()
 ```
 
@@ -242,6 +242,9 @@ transaction.rollback()
 - **Event handlers that run after commit never run** in these tests: they wait for the outermost transaction,
   and it is rolled back. Test those handlers by calling them directly.
 - Begin the transaction before building the scenario, or the scenario is committed and outlives the test.
+- **Stop without waiting**, with `app.stop(0)`. The default is a graceful stop, which waits about two seconds
+  for a connection a client keeps alive, in every test. `RequestBuilder` (`trantor-test`) closes its own once it
+  has the response; Rest-Assured on its own keeps it.
 
 ---
 

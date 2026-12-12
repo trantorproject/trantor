@@ -2,11 +2,20 @@ package dev.botta.trantor.test.web
 
 import dev.botta.json.values.JsonValue
 import io.restassured.RestAssured
+import io.restassured.config.ConnectionConfig.connectionConfig
 import io.restassured.response.*
 import io.restassured.specification.RequestSpecification
 
+/**
+ * A request to the application under test, built step by step and sent with [exec].
+ *
+ * It closes its connection once it has the response. One kept alive is still open when the test stops the server,
+ * and a graceful stop waits about two seconds for it to go idle, in every test.
+ */
 class RequestBuilder(private val baseUrl: String = "") {
-    private val requestSpecification = RestAssured.given()
+    private val requestSpecification = RestAssured.given().config(
+        RestAssured.config().connectionConfig(connectionConfig().closeIdleConnectionsAfterEachResponse()),
+    )
     private var whenAction: ((RequestSpecification) -> Response)? = null
 
     fun asAnonymous() = apply {}
