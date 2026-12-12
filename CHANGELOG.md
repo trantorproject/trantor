@@ -2,6 +2,14 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
+## [Unreleased]
+
+### Fixed
+
+- **trantor-test:** `RequestBuilder` closes its connection once it has the response. It kept it alive, so a test that
+  stopped its server after a request waited about two seconds for the graceful stop to drop that connection, in
+  every test.
+
 ## [0.11.0] - 2026-12-07
 
 ### Breaking
