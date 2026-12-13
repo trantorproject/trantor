@@ -39,7 +39,7 @@ class RequestBuilderTest {
                     val request = connection.getInputStream().bufferedReader()
                     while (!request.readLine().isNullOrEmpty()) continue
                     val output = connection.getOutputStream()
-                    output.write("HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nTransfer-Encoding: chunked\r\n\r\n".toByteArray())
+                    output.write(CHUNKED_CSV_HEADERS.toByteArray())
                     output.flush()
                     Thread.sleep(WRITING_THE_BODY_MS)
                     output.write(chunk("date;total\r\n") + chunk("05/12/2026;96558,00\r\n") + "0\r\n\r\n".toByteArray())
@@ -54,6 +54,8 @@ class RequestBuilderTest {
 
         private companion object {
             const val WRITING_THE_BODY_MS = 200L
+            const val CHUNKED_CSV_HEADERS =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nTransfer-Encoding: chunked\r\n\r\n"
         }
     }
 }

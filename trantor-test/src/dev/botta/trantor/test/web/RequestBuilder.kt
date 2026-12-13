@@ -5,6 +5,13 @@ import io.restassured.RestAssured
 import io.restassured.response.*
 import io.restassured.specification.RequestSpecification
 
+/**
+ * A request to the application under test, built step by step and sent with [exec].
+ *
+ * It keeps its connection alive, so a test that stops its server gracefully waits about two seconds for it:
+ * stop with `app.stop(0)`. It does not close the connection itself, because closing it when the headers arrive
+ * cuts a body sent in chunks.
+ */
 class RequestBuilder(private val baseUrl: String = "") {
     private val requestSpecification = RestAssured.given()
     private var whenAction: ((RequestSpecification) -> Response)? = null
