@@ -243,8 +243,7 @@ transaction.rollback()
   and it is rolled back. Test those handlers by calling them directly.
 - Begin the transaction before building the scenario, or the scenario is committed and outlives the test.
 - **Stop without waiting**, with `app.stop(0)`. The default is a graceful stop, which waits about two seconds
-  for a connection a client keeps alive, in every test. `RequestBuilder` (`trantor-test`) closes its own once it
-  has the response; Rest-Assured on its own keeps it.
+  for the connection the client of the test keeps alive (`RequestBuilder`, Rest-Assured), in every test.
 
 ---
 

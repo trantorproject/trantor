@@ -2,6 +2,15 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
+## [Unreleased]
+
+### Fixed
+
+- **trantor-test:** `RequestBuilder` reads the whole body of a response sent in chunks, such as a CSV written while
+  its rows are read. Since 0.11.1 it closed its connection as soon as the headers arrived, and reading that body
+  failed with `Socket closed`. It keeps its connection alive again: a test stops its server without waiting, with
+  `app.stop(0)` (docs/testing.md).
+
 ## [0.11.1] - 2026-12-12
 
 ### Fixed

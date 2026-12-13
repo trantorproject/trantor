@@ -7,16 +7,15 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.net.ServerSocket
-import java.net.SocketTimeoutException
 import java.util.concurrent.CompletableFuture
 
 @Tag("slow")
 class RequestBuilderTest {
     @Test
-    fun `closes its connection once it has the response, so a server that stops does not wait for it`() {
-        RequestBuilder("http://localhost:${server.port}").get("/ping").exec()
+    fun `reads the whole body of a response sent in chunks while it is written`() {
+        val response = RequestBuilder("http://localhost:${server.port}").get("/export").exec()
 
-        assertThat(server.closedByClient.get()).isTrue()
+        assertThat(response.extract().asString()).isEqualTo("date;total\r\n05/12/2026;96558,00\r\n")
     }
 
     @AfterEach
@@ -24,33 +23,37 @@ class RequestBuilderTest {
         server.close()
     }
 
-    private val server = OneRequestServer()
+    private val server = ChunkedResponseServer()
 
-    /** Answers one request, without asking to close the connection, and waits to see what the client does with it. */
-    private class OneRequestServer: AutoCloseable {
+    /**
+     * Answers one request with a chunked body, sending its headers first and its chunks a moment later, as a server
+     * that writes the body while it reads what goes in it. Hand-written: it is the wire format of HTTP/1.1.
+     */
+    private class ChunkedResponseServer: AutoCloseable {
         private val socket = ServerSocket(0)
         val port get() = socket.localPort
 
-        val closedByClient: CompletableFuture<Boolean> = CompletableFuture.supplyAsync {
-            socket.accept().use { connection ->
-                connection.soTimeout = KEPT_ALIVE_AFTER_MS
-                val request = connection.getInputStream().bufferedReader()
-                while (!request.readLine().isNullOrEmpty()) continue
-                connection.getOutputStream().write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray())
-
-                try {
-                    request.read() == END_OF_STREAM
-                } catch (_: SocketTimeoutException) {
-                    false
+        init {
+            CompletableFuture.runAsync {
+                socket.accept().use { connection ->
+                    val request = connection.getInputStream().bufferedReader()
+                    while (!request.readLine().isNullOrEmpty()) continue
+                    val output = connection.getOutputStream()
+                    output.write("HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nTransfer-Encoding: chunked\r\n\r\n".toByteArray())
+                    output.flush()
+                    Thread.sleep(WRITING_THE_BODY_MS)
+                    output.write(chunk("date;total\r\n") + chunk("05/12/2026;96558,00\r\n") + "0\r\n\r\n".toByteArray())
+                    output.flush()
                 }
             }
         }
 
         override fun close() = socket.close()
 
+        private fun chunk(text: String) = "${Integer.toHexString(text.length)}\r\n$text\r\n".toByteArray()
+
         private companion object {
-            const val KEPT_ALIVE_AFTER_MS = 2_000
-            const val END_OF_STREAM = -1
+            const val WRITING_THE_BODY_MS = 200L
         }
     }
 }
