@@ -2,7 +2,7 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-20
 
 ### Breaking
 
