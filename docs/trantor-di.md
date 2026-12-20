@@ -110,7 +110,7 @@ Notes:
 
 ### `@ConfigValue(path)`
 - Reads from `services.config`.
-- Required parameter: uses `config.required(path)` (fails if missing).
+- Required parameter: uses `config.required(path)` (fails if missing or blank, so an empty `Boolean` is not `false`).
 - Optional parameter: uses `config[path]` (missing => `Skip`).
 - Converts literals to primitive/simple targets:
   - `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`

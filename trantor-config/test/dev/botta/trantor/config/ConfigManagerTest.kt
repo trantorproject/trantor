@@ -410,6 +410,62 @@ class ConfigManagerTest {
     }
 
     @Nested
+    inner class `required` {
+        @Test
+        fun `gives the value that is there`() {
+            config.addMemoryCollection("db.host" to "localhost")
+
+            assertThat(config.required("db.host")).isEqualTo("localhost")
+        }
+
+        @Test
+        fun `fails naming the path when there is no value`() {
+            config.addMemoryCollection()
+
+            assertThatThrownBy { config.required("db.host") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config db.host")
+        }
+
+        @Test
+        fun `takes an empty value as missing, and says it is blank`() {
+            config.addMemoryCollection("db.host" to "")
+
+            assertThatThrownBy { config.required("db.host") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config db.host: it is blank")
+        }
+
+        @Test
+        fun `takes a value of only spaces as missing`() {
+            config.addMemoryCollection("db.host" to "  \t ")
+
+            assertThatThrownBy { config.required("db.host") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config db.host: it is blank")
+        }
+
+        @Test
+        fun `takes an environment variable set to nothing as missing`() {
+            config.addMemoryCollection("db.host" to "localhost")
+            config.add(EnvironmentVariablesConfigProvider { listOf(EnvVar("DB__HOST", "")) })
+
+            assertThatThrownBy { config.required("db.host") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config db.host: it is blank")
+        }
+
+        @Test
+        fun `of a section is blank as well when its value is`() {
+            config.addMemoryCollection("db.host" to " ")
+
+            assertThatThrownBy { config.getSection("db").required("host") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessageEndingWith(": it is blank")
+        }
+    }
+
+    @Nested
     inner class `interpolation` {
         @Test
         fun `a reference takes the value of another key`() {

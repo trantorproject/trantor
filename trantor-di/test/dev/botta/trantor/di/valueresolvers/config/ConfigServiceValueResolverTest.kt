@@ -58,10 +58,17 @@ class ConfigServiceValueResolverTest {
         }
 
         @Test
-        fun `anything else is false, including the empty string`() {
+        fun `anything else is false`() {
             assertThat(booleanFrom("false")).isFalse()
-            assertThat(booleanFrom("")).isFalse()
+            assertThat(booleanFrom("0")).isFalse()
             assertThat(booleanFrom("yes")).isFalse()
+        }
+
+        @Test
+        fun `an empty value is not false, it is missing`() {
+            assertThatThrownBy { booleanFrom("") }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config app.enabled: it is blank")
         }
 
         @Test
@@ -95,6 +102,15 @@ class ConfigServiceValueResolverTest {
             assertThatThrownBy { provider.create<WantsAName>() }
                 .isInstanceOf(RequiredConfigError::class.java)
                 .hasMessageContaining("app.name")
+        }
+
+        @Test
+        fun `a parameter without one takes a blank value as missing`() {
+            config.addMemoryCollection("app.name" to " ")
+
+            assertThatThrownBy { provider.create<WantsAName>() }
+                .isInstanceOf(RequiredConfigError::class.java)
+                .hasMessage("Missing required config app.name: it is blank")
         }
     }
 

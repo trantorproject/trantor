@@ -267,7 +267,10 @@ Since the last provider wins, add providers from lowest to highest priority.
 
 ## Error Semantics
 
-- `required(path)` throws `RequiredConfigError("Missing required config <path>")`.
+- `required(path)` throws `RequiredConfigError("Missing required config <path>")` when there is no value, and
+  `RequiredConfigError("Missing required config <path>: it is blank")` when the value is empty or only whitespace,
+  such as an environment variable set to nothing. `isBlank` on the error says which. To accept an empty value,
+  read it with `config[path]`.
 - Missing sections do not throw; they return empty section views.
 - Missing JSON/properties resources do not throw in built-in resource providers.
 - A reference to a key that is not there reads as empty; a chain of references that comes back to where it started

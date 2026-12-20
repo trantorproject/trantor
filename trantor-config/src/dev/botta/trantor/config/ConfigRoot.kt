@@ -34,8 +34,6 @@ class ConfigRoot(providers: List<ConfigProvider> = listOf()): Config {
 
     override fun has(path: String) = providers.any { it.has(path) }
 
-    override fun required(path: String) = get(path) ?: throw RequiredConfigError(path)
-
     override fun hasSection(path: String) = providers.any { it.hasSection(path) }
 
     override fun getSection(path: String) = DefaultConfigSection(this, path)

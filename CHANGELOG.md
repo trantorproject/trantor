@@ -2,6 +2,16 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
+## [Unreleased]
+
+### Breaking
+
+- **trantor-config:** `config.required(path)` takes a blank value, empty or only whitespace, as missing, and throws
+  `RequiredConfigError` with the message `Missing required config <path>: it is blank` and `isBlank` set. An
+  environment variable left empty in a deployment passed as a value. The same applies to a `@ConfigValue` parameter
+  without a default, which reads with `required`: an empty value for a `Boolean` fails, where it was `false`. To
+  accept an empty value, read it with `config[path]`, or give the parameter a default.
+
 ## [0.11.2] - 2026-12-13
 
 ### Fixed

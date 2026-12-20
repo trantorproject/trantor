@@ -13,8 +13,6 @@ class ConfigManager: Config {
 
     override fun has(path: String) = root.has(path)
 
-    override fun required(path: String) = get(path) ?: throw RequiredConfigError(path)
-
     override fun hasSection(path: String) = root.hasSection(path)
 
     override fun getSection(path: String) = root.getSection(path)
