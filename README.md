@@ -87,7 +87,7 @@ above, and add each module without a version:
 
 ```kotlin
 dependencies {
-    implementation(platform("dev.botta.trantor:trantor-bom:0.12.0"))
+    implementation(platform("dev.botta.trantor:trantor-bom:0.13.0"))
     implementation("dev.botta.trantor:trantor-web")
 
     testImplementation("dev.botta.trantor:trantor-test")

@@ -2,6 +2,15 @@
 
 All notable changes to Trantor. Versions before 0.9.0 are in the git history.
 
+## [0.13.0] - 2026-12-21
+
+### Breaking
+
+- **trantor-bom:** `dev.botta:json` is 2.0.0, where it was 1.0.0. The `OrThrow` getters of `JsonObject`
+  (`getStringOrThrow`, `getIntOrThrow`, `getObjectOrThrow` and the others) throw `JsonFieldError`, which extends
+  `Exception` and has the `key`, where they threw `IllegalAccessError`. Code that caught `IllegalAccessError` from
+  them catches `JsonFieldError`.
+
 ## [0.12.0] - 2026-12-20
 
 ### Breaking
