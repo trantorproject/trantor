@@ -30,7 +30,7 @@ class DefaultScheduler(private val dataSource: DataSource, private val jsonSeria
 
     override fun start() {
         val gson = (jsonSerializer as? GsonSerializer)?.getGson()
-        val scheduler = DbScheduler
+        scheduler = DbScheduler
             .create(dataSource)
             .serializer(if (gson == null) SchedulerGsonSerializer() else SchedulerGsonSerializer(gson))
             .startTasks(tasks)
